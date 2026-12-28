@@ -14,6 +14,8 @@ A complete student attendance system for **Ohr Temimim School**:
 
 ---
 
+> New machine? See [SETUP.md](SETUP.md) for Pi, PC, kiosk and auto-update steps.
+
 ## Project layout
 
 ```
