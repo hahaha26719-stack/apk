@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}App Update{% endblock %}
+{% block content %}
+<h1 class="page-title">App Update</h1>
+<div class="card" style="max-width:620px;">
+  <p>Published version: <strong>{{ current.version_code or 'none' }}</strong> {{ current.version_name }}</p>
+  <p style="color:#6b7280;font-size:13px;">Upload a new <code>app-release.apk</code>. Its version code must be higher than the one installed on the kiosks (<code>versionCode</code> in <code>mobile/android/app/build.gradle</code>).</p>
+  <form method="post" action="/app-update" enctype="multipart/form-data">
+    <div class="row">
+      <div><label>Version code *</label><input name="version_code" type="number" min="1" required /></div>
+      <div><label>Version name</label><input name="version_name" placeholder="1.0.1" /></div>
+    </div>
+    <label>APK file *</label><input name="apk" type="file" accept=".apk" required />
+    <div style="margin-top:14px;"><button class="btn gold" type="submit">Publish Update</button></div>
+  </form>
+</div>
+{% endblock %}

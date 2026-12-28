@@ -3,7 +3,7 @@ import csv
 import io
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -339,4 +339,40 @@ def export_attendance(request: Request, db: Session = Depends(get_db)):
     return StreamingResponse(
         iter([buf.getvalue()]), media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=ohr_temimim_attendance.csv"},
+    )
+
+
+# ---------- App update upload ----------
+@router.get("/app-update", response_class=HTMLResponse)
+def app_update_page(request: Request, db: Session = Depends(get_db)):
+    admin = get_session_admin(request, db)
+    if not admin:
+        return redirect("/login")
+    from .api import app_version
+    return templates.TemplateResponse(
+        "app_update.html", ctx(request, admin, active="app_update", current=app_version())
+    )
+
+
+@router.post("/app-update")
+async def app_update_upload(
+    request: Request, version_code: int = Form(...), version_name: str = Form(""),
+    apk: UploadFile = File(...), db: Session = Depends(get_db),
+):
+    admin = get_session_admin(request, db)
+    if not admin:
+        return redirect("/login")
+    import json as _json
+    from .api import UPDATE_APK, UPDATE_DIR, UPDATE_META
+    os.makedirs(UPDATE_DIR, exist_ok=True)
+    with open(UPDATE_APK, "wb") as f:
+        while chunk := await apk.read(1024 * 1024):
+            f.write(chunk)
+    with open(UPDATE_META, "w") as f:
+        _json.dump({"version_code": version_code, "version_name": version_name}, f)
+    crud.log_action(db, admin.username, "upload_app_update", f"v{version_code} {version_name}")
+    return templates.TemplateResponse(
+        "app_update.html",
+        ctx(request, admin, active="app_update", current={"version_code": version_code, "version_name": version_name},
+            flash="Update published. Kiosk devices will install it on their next check.", flash_type="ok"),
     )

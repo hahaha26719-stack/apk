@@ -1,7 +1,13 @@
 package com.ohrtemimim.attendance
 
+import android.app.ActivityManager
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.view.View
+import android.view.WindowManager
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -17,6 +23,44 @@ class MainActivity : ReactActivity() {
     // This is required for expo-splash-screen.
     setTheme(R.style.AppTheme);
     super.onCreate(null)
+    // Kiosk: keep the screen on, and lock the app in the foreground.
+    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    enableKiosk()
+    Updater.checkAsync(this)
+  }
+
+  override fun onResume() {
+    super.onResume()
+    enableKiosk()
+    Updater.checkAsync(this)
+  }
+
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    if (hasFocus) hideSystemBars()
+  }
+
+  private fun hideSystemBars() {
+    @Suppress("DEPRECATION")
+    window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+      or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+      or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+      or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+  }
+
+  private fun enableKiosk() {
+    hideSystemBars()
+    try {
+      val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+      if (dpm.isDeviceOwnerApp(packageName)) {
+        // Device Owner: true kiosk, no prompt, no home/recents/status bar.
+        dpm.setLockTaskPackages(ComponentName(this, KioskAdminReceiver::class.java), arrayOf(packageName))
+      }
+      val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+      if (am.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE) startLockTask()
+    } catch (e: Exception) {
+      // Not allowed (e.g. user declined screen pinning); app still runs full-screen.
+    }
   }
 
   /**

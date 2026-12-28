@@ -1,5 +1,9 @@
 """JSON API consumed by the student mobile app and admin clients."""
+import json
+import os
+
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import FileResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -122,3 +126,24 @@ def admin_attendance(
     admin=Depends(get_current_admin),
 ):
     return crud.list_attendance(db, limit=limit)
+
+
+# ---------- App auto-update (used by the kiosk APK) ----------
+UPDATE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "app_updates")
+UPDATE_APK = os.path.join(UPDATE_DIR, "app.apk")
+UPDATE_META = os.path.join(UPDATE_DIR, "version.json")
+
+
+@router.get("/app/version")
+def app_version():
+    if not (os.path.exists(UPDATE_APK) and os.path.exists(UPDATE_META)):
+        return {"version_code": 0, "version_name": ""}
+    with open(UPDATE_META) as f:
+        return json.load(f)
+
+
+@router.get("/app/apk")
+def app_apk():
+    if not os.path.exists(UPDATE_APK):
+        raise HTTPException(status_code=404, detail="No update uploaded")
+    return FileResponse(UPDATE_APK, media_type="application/vnd.android.package-archive", filename="ohr-temimim.apk")
