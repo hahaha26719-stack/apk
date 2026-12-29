@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   SafeAreaView,
   ScrollView,
@@ -13,6 +14,7 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { WebView } from "react-native-webview";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { api } from "./src/api";
@@ -27,6 +29,8 @@ export default function App() {
   const [status, setStatus] = useState(null); // StudentStatus
   const [result, setResult] = useState(null); // last CheckResponse
   const [error, setError] = useState("");
+  const [donationUrl, setDonationUrl] = useState("");
+  const [showDonate, setShowDonate] = useState(false);
 
   // Restore the last-used student ID so students don't retype it.
   useEffect(() => {
@@ -37,6 +41,19 @@ export default function App() {
       }
     });
   }, []);
+
+  // Donation link comes from the server so it can change without rebuilding the app.
+  useEffect(() => {
+    api.info().then((i) => setDonationUrl(i.donation_url || "")).catch(() => {});
+  }, []);
+
+  // Kiosk: return to the sign-in screen after 3 minutes of no page activity.
+  const [donateNav, setDonateNav] = useState(0);
+  useEffect(() => {
+    if (!showDonate) return;
+    const t = setTimeout(() => setShowDonate(false), 180000);
+    return () => clearTimeout(t);
+  }, [showDonate, donateNav]);
 
   function clearMessages() {
     setError("");
@@ -164,6 +181,12 @@ export default function App() {
               </TouchableOpacity>
             </View>
 
+            {donationUrl ? (
+              <TouchableOpacity style={styles.donateBtn} onPress={() => setShowDonate(true)}>
+                <Text style={styles.donateText}>Donate to {BRAND.nameEn}</Text>
+              </TouchableOpacity>
+            ) : null}
+
             {loading && <ActivityIndicator color={BRAND.blue} style={{ marginTop: 16 }} />}
 
 
@@ -178,6 +201,23 @@ export default function App() {
             {BRAND.school} · {BRAND.nameHe}
           </Text>
         </ScrollView>
+
+        <Modal visible={showDonate} animationType="slide" onRequestClose={() => setShowDonate(false)}>
+          <SafeAreaView style={{ flex: 1, backgroundColor: BRAND.navy }}>
+            <View style={styles.webHeader}>
+              <Text style={styles.webTitle}>{BRAND.school}</Text>
+              <TouchableOpacity style={styles.webClose} onPress={() => setShowDonate(false)}>
+                <Text style={styles.webCloseText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+            <WebView
+              source={{ uri: donationUrl }}
+              style={{ flex: 1 }}
+              startInLoadingState
+              onNavigationStateChange={() => setDonateNav((n) => n + 1)}
+            />
+          </SafeAreaView>
+        </Modal>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -273,5 +313,23 @@ const styles = StyleSheet.create({
     borderColor: "#f3c0c0",
   },
   errText: { color: BRAND.red, fontWeight: "600" },
+  donateBtn: {
+    marginTop: 14,
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: "center",
+    backgroundColor: BRAND.gold,
+  },
+  donateText: { color: BRAND.navy, fontSize: 16, fontWeight: "800" },
+  webHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  webTitle: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  webClose: { backgroundColor: BRAND.gold, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 8 },
+  webCloseText: { color: BRAND.navy, fontWeight: "800" },
   footer: { textAlign: "center", color: "#9aa4b2", fontSize: 12, padding: 20 },
 });

@@ -23,6 +23,7 @@ def info():
         "school_name": settings.SCHOOL_NAME,
         "school_name_he": settings.SCHOOL_NAME_HE,
         "version": "1.0.0",
+        "donation_url": settings.DONATION_URL,
     }
 
 
