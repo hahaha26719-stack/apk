@@ -166,17 +166,6 @@ export default function App() {
 
             {loading && <ActivityIndicator color={BRAND.blue} style={{ marginTop: 16 }} />}
 
-            {result && (
-              <View style={styles.resultOk}>
-                <Text style={styles.resultTitle}>
-                  {result.action === "in" ? "✓ Signed In" : "✓ Signed Out"}
-                </Text>
-                <Text style={styles.resultMsg}>{result.message}</Text>
-                <Text style={styles.resultTime}>
-                  {new Date(result.timestamp).toLocaleString()}
-                </Text>
-              </View>
-            )}
 
             {error ? (
               <View style={styles.resultErr}>
