@@ -77,8 +77,9 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
     if not admin:
         return redirect("/login")
     stats = crud.dashboard_stats(db)
+    recent = crud.list_attendance(db, limit=15)
     return templates.TemplateResponse(
-        "dashboard.html", ctx(request, admin, active="dashboard", stats=stats)
+        "dashboard.html", ctx(request, admin, active="dashboard", stats=stats, recent=recent)
     )
 
 
