@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.os.UserManager
 import android.view.View
 import android.view.WindowManager
 
@@ -56,7 +57,10 @@ class MainActivity : ReactActivity() {
       val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
       if (dpm.isDeviceOwnerApp(packageName)) {
         // Device Owner: true kiosk, no prompt, no home/recents/status bar.
-        dpm.setLockTaskPackages(ComponentName(this, KioskAdminReceiver::class.java), arrayOf(packageName))
+        val admin = ComponentName(this, KioskAdminReceiver::class.java)
+        dpm.setLockTaskPackages(admin, arrayOf(packageName))
+        // Block booting into safe mode, which would bypass kiosk. Factory reset from recovery still works.
+        dpm.addUserRestriction(admin, UserManager.DISALLOW_SAFE_BOOT)
       }
       val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
       if (am.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE) startLockTask()

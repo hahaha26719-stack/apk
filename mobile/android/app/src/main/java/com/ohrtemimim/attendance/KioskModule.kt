@@ -1,6 +1,8 @@
 package com.ohrtemimim.attendance
 
 import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.os.UserManager
 import android.content.Context
 import android.view.View
 import com.facebook.react.ReactPackage
@@ -57,6 +59,9 @@ class KioskModule(private val reactContext: ReactApplicationContext) :
     fun removeDeviceOwner(promise: Promise) = unlock(promise) {
         val dpm = reactContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
         if (dpm.isDeviceOwnerApp(reactContext.packageName)) {
+            dpm.clearUserRestriction(
+                ComponentName(reactContext, KioskAdminReceiver::class.java), UserManager.DISALLOW_SAFE_BOOT
+            )
             @Suppress("DEPRECATION")
             dpm.clearDeviceOwnerApp(reactContext.packageName)
         }
