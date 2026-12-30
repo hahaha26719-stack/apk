@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
+  Alert,
   Modal,
+  NativeModules,
   Platform,
   SafeAreaView,
   ScrollView,
@@ -32,6 +34,14 @@ export default function App() {
   const [donationUrl, setDonationUrl] = useState("");
   const [showDonate, setShowDonate] = useState(false);
 
+  // Hidden admin menu: tap the logo 7 times within 4 seconds.
+  const taps = useRef([]);
+  const [adminStep, setAdminStep] = useState(null); // null | "login" | "menu"
+  const [adminUser, setAdminUser] = useState("");
+  const [adminPass, setAdminPass] = useState("");
+  const [adminError, setAdminError] = useState("");
+  const [adminBusy, setAdminBusy] = useState(false);
+
   // Restore the last-used student ID so students don't retype it.
   useEffect(() => {
     AsyncStorage.getItem(LAST_ID_KEY).then((v) => {
@@ -54,6 +64,70 @@ export default function App() {
     const t = setTimeout(() => setShowDonate(false), 180000);
     return () => clearTimeout(t);
   }, [showDonate, donateNav]);
+
+  function onLogoTap() {
+    const now = Date.now();
+    taps.current = [...taps.current.filter((t) => now - t < 4000), now];
+    if (taps.current.length >= 7) {
+      taps.current = [];
+      setAdminUser("");
+      setAdminPass("");
+      setAdminError("");
+      setAdminStep("login");
+    }
+  }
+
+  function closeAdmin() {
+    setAdminStep(null);
+    setAdminPass("");
+    setAdminError("");
+  }
+
+  async function adminSubmit() {
+    setAdminBusy(true);
+    setAdminError("");
+    try {
+      await api.adminLogin(adminUser.trim(), adminPass);
+      setAdminPass("");
+      setAdminStep("menu");
+    } catch (e) {
+      setAdminError(e.message);
+    } finally {
+      setAdminBusy(false);
+    }
+  }
+
+  async function kioskAction(kind) {
+    const k = NativeModules.OhrKiosk;
+    if (!k) {
+      setAdminError("Kiosk controls are not available in this build.");
+      return;
+    }
+    try {
+      if (kind === "exit") await k.exitKiosk();
+      else await k.removeDeviceOwner();
+      closeAdmin();
+      Alert.alert(
+        "Kiosk unlocked",
+        kind === "exit"
+          ? "Kiosk mode is off until the tablet restarts."
+          : "Device Owner removed. Kiosk mode is off for good and the app can be uninstalled."
+      );
+    } catch (e) {
+      setAdminError(e.message);
+    }
+  }
+
+  function confirmRemoveOwner() {
+    Alert.alert(
+      "Remove Device Owner?",
+      "This turns kiosk mode off permanently. To lock the tablet again you must factory reset it and set Device Owner with adb.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Remove", style: "destructive", onPress: () => kioskAction("remove") },
+      ]
+    );
+  }
 
   function clearMessages() {
     setError("");
@@ -118,7 +192,9 @@ export default function App() {
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           {/* Branded header */}
           <View style={styles.header}>
-            <Image source={LOGO} style={styles.logo} resizeMode="contain" />
+            <TouchableOpacity activeOpacity={1} onPress={onLogoTap}>
+              <Image source={LOGO} style={styles.logo} resizeMode="contain" />
+            </TouchableOpacity>
             <Text style={styles.he}>{BRAND.nameHe}</Text>
             <Text style={styles.school}>{BRAND.school}</Text>
             <Text style={styles.subtitle}>Student Sign In / Sign Out</Text>
@@ -201,6 +277,60 @@ export default function App() {
             {BRAND.school} · {BRAND.nameHe}
           </Text>
         </ScrollView>
+
+        <Modal visible={adminStep !== null} transparent animationType="fade" onRequestClose={closeAdmin}>
+          <View style={styles.adminBackdrop}>
+            <View style={styles.adminCard}>
+              <Text style={styles.adminTitle}>Admin</Text>
+              {adminStep === "login" ? (
+                <>
+                  <Text style={styles.label}>Username</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={adminUser}
+                    onChangeText={setAdminUser}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <Text style={[styles.label, { marginTop: 12 }]}>Password</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={adminPass}
+                    onChangeText={setAdminPass}
+                    secureTextEntry
+                    onSubmitEditing={adminSubmit}
+                  />
+                  <TouchableOpacity
+                    style={[styles.btn, styles.adminBtn, { backgroundColor: BRAND.blue }]}
+                    onPress={adminSubmit}
+                    disabled={adminBusy}
+                  >
+                    <Text style={styles.btnText}>{adminBusy ? "Checking..." : "Log in"}</Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <>
+                  <TouchableOpacity
+                    style={[styles.btn, styles.adminBtn, { backgroundColor: BRAND.blue }]}
+                    onPress={() => kioskAction("exit")}
+                  >
+                    <Text style={styles.btnText}>Exit kiosk (until restart)</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.btn, styles.adminBtn, { backgroundColor: BRAND.red }]}
+                    onPress={confirmRemoveOwner}
+                  >
+                    <Text style={styles.btnText}>Remove Device Owner</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+              {adminError ? <Text style={[styles.errText, { marginTop: 12 }]}>{adminError}</Text> : null}
+              <TouchableOpacity style={styles.adminCancel} onPress={closeAdmin}>
+                <Text style={styles.lookupText}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
 
         <Modal visible={showDonate} animationType="slide" onRequestClose={() => setShowDonate(false)}>
           <SafeAreaView style={{ flex: 1, backgroundColor: BRAND.navy }}>
@@ -331,5 +461,15 @@ const styles = StyleSheet.create({
   webTitle: { color: "#fff", fontSize: 16, fontWeight: "700" },
   webClose: { backgroundColor: BRAND.gold, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 8 },
   webCloseText: { color: BRAND.navy, fontWeight: "800" },
+  adminBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    justifyContent: "center",
+    padding: 24,
+  },
+  adminCard: { backgroundColor: "#fff", borderRadius: 16, padding: 22 },
+  adminTitle: { fontSize: 20, fontWeight: "800", color: BRAND.navy, marginBottom: 14 },
+  adminBtn: { flex: 0, marginTop: 14 },
+  adminCancel: { alignSelf: "center", marginTop: 16, padding: 8 },
   footer: { textAlign: "center", color: "#9aa4b2", fontSize: 12, padding: 20 },
 });

@@ -19,6 +19,17 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  // Checks admin credentials against the server (same accounts as the admin panel).
+  adminLogin: async (username, password) => {
+    const body = `username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`;
+    const res = await fetch(`${SERVER_URL}/api/admin/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    });
+    if (!res.ok) throw new Error(res.status === 401 ? "Wrong username or password" : `Login failed (${res.status})`);
+    return res.json();
+  },
   info: () => request("/api/info"),
   // Toggle: signs in if out, out if in.
   check: (studentId) =>

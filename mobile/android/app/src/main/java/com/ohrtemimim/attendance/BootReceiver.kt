@@ -18,6 +18,8 @@ class BootReceiver : BroadcastReceiver() {
             action == "android.intent.action.QUICKBOOT_POWERON" ||
             action == "com.htc.intent.action.QUICKBOOT_POWERON"
         ) {
+            // A reboot turns kiosk mode back on if an admin had paused it.
+            if (action != Intent.ACTION_MY_PACKAGE_REPLACED) KioskState.setPaused(context, false)
             val launch = Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }

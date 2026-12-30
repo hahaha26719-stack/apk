@@ -37,7 +37,7 @@ class MainActivity : ReactActivity() {
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
-    if (hasFocus) hideSystemBars()
+    if (hasFocus && !KioskState.isPaused(this)) hideSystemBars()
   }
 
   private fun hideSystemBars() {
@@ -49,6 +49,8 @@ class MainActivity : ReactActivity() {
   }
 
   private fun enableKiosk() {
+    // An admin paused kiosk from the hidden menu; stay unlocked until the next reboot.
+    if (KioskState.isPaused(this)) return
     hideSystemBars()
     try {
       val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
