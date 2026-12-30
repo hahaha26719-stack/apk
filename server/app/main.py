@@ -14,6 +14,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import crud, models, schemas
 from .config import settings
 from .database import Base, SessionLocal, engine
+from .autosignout import start_background as start_auto_signout
 from .routers import admin_ui, api
 
 app = FastAPI(title=f"{settings.SCHOOL_NAME} Attendance API", version="1.0.0")
@@ -58,6 +59,7 @@ def startup():
             )
     finally:
         db.close()
+    start_auto_signout()
 
 
 @app.get("/health")

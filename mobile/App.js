@@ -33,6 +33,14 @@ export default function App() {
   const [error, setError] = useState("");
   const [donationUrl, setDonationUrl] = useState("");
   const [showDonate, setShowDonate] = useState(false);
+  const [welcome, setWelcome] = useState(null); // { name, today } after a sign-in
+
+  // The welcome screen closes by itself after 5 seconds, or on tap.
+  useEffect(() => {
+    if (!welcome) return;
+    const t = setTimeout(() => setWelcome(null), 5000);
+    return () => clearTimeout(t);
+  }, [welcome]);
 
   // Hidden admin menu: tap the logo 7 times within 4 seconds.
   const taps = useRef([]);
@@ -64,6 +72,14 @@ export default function App() {
     const t = setTimeout(() => setShowDonate(false), 180000);
     return () => clearTimeout(t);
   }, [showDonate, donateNav]);
+
+  // Used only if the server doesn't send the day (older server versions).
+  function localToday() {
+    const wd = new Date().toLocaleDateString("en-US", { weekday: "long" });
+    const day_greeting =
+      wd === "Saturday" ? "Good Shabbos!" : wd === "Friday" ? "Happy Friday! Good Shabbos!" : `Happy ${wd}!`;
+    return { weekday: wd, day_greeting, hebrew_date: "", holiday: null };
+  }
 
   function onLogoTap() {
     const now = Date.now();
@@ -165,6 +181,10 @@ export default function App() {
       else if (kind === "out") res = await api.checkOut(sid);
       else res = await api.check(sid); // toggle
       setResult(res);
+      if (res.action === "in") {
+        const first = res.first_name || (res.student_name || "").split(" ")[0];
+        setWelcome({ name: first, today: res.today || localToday() });
+      }
       setStatus({
         student_id: res.student_id,
         full_name: res.student_name,
@@ -190,7 +210,8 @@ export default function App() {
         style={{ flex: 1 }}
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          {/* Branded header */}
+          <View style={styles.row}>
+          {/* Branded panel (left) */}
           <View style={styles.header}>
             <TouchableOpacity activeOpacity={1} onPress={onLogoTap}>
               <Image source={LOGO} style={styles.logo} resizeMode="contain" />
@@ -200,6 +221,8 @@ export default function App() {
             <Text style={styles.subtitle}>Student Sign In / Sign Out</Text>
           </View>
 
+          {/* Sign in card (right) */}
+          <View style={styles.right}>
           <View style={styles.card}>
             <Text style={styles.label}>Student ID</Text>
             <TextInput
@@ -276,7 +299,30 @@ export default function App() {
           <Text style={styles.footer}>
             {BRAND.school} · {BRAND.nameHe}
           </Text>
+          </View>
+          </View>
         </ScrollView>
+
+        <Modal visible={!!welcome} animationType="fade" onRequestClose={() => setWelcome(null)}>
+          <TouchableOpacity activeOpacity={1} style={styles.welcome} onPress={() => setWelcome(null)}>
+            <Image source={LOGO} style={styles.welcomeLogo} resizeMode="contain" />
+            <Text style={styles.welcomeName}>Welcome, {welcome?.name}!</Text>
+            {welcome?.today?.holiday ? (
+              <View style={styles.welcomeHoliday}>
+                <Text style={styles.welcomeHolidayText}>{welcome.today.holiday.greeting}</Text>
+                <Text style={styles.welcomeHebrew}>{welcome.today.holiday.hebrew}</Text>
+                {welcome.today.holiday.note ? (
+                  <Text style={styles.welcomeNote}>{welcome.today.holiday.note}</Text>
+                ) : null}
+              </View>
+            ) : null}
+            <Text style={styles.welcomeDay}>{welcome?.today?.day_greeting}</Text>
+            <Text style={styles.welcomeDate}>
+              {welcome?.today?.weekday}
+              {welcome?.today?.hebrew_date ? ` · ${welcome.today.hebrew_date}` : ""}
+            </Text>
+          </TouchableOpacity>
+        </Modal>
 
         <Modal visible={adminStep !== null} transparent animationType="fade" onRequestClose={closeAdmin}>
           <View style={styles.adminBackdrop}>
@@ -356,13 +402,15 @@ export default function App() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: BRAND.navy },
   scroll: { flexGrow: 1, backgroundColor: BRAND.bg },
+  row: { flex: 1, flexDirection: "row" },
+  right: { flex: 1.3, justifyContent: "center" },
   header: {
+    flex: 1,
     backgroundColor: BRAND.navy,
     alignItems: "center",
-    paddingTop: 24,
-    paddingBottom: 30,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 24,
   },
   logo: {
     width: 150,
@@ -471,5 +519,20 @@ const styles = StyleSheet.create({
   adminTitle: { fontSize: 20, fontWeight: "800", color: BRAND.navy, marginBottom: 14 },
   adminBtn: { flex: 0, marginTop: 14 },
   adminCancel: { alignSelf: "center", marginTop: 16, padding: 8 },
+  welcome: {
+    flex: 1,
+    backgroundColor: BRAND.navy,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  welcomeLogo: { width: 170, height: 125, backgroundColor: "#fff", borderRadius: 16, marginBottom: 18 },
+  welcomeName: { color: "#fff", fontSize: 46, fontWeight: "800", textAlign: "center" },
+  welcomeHoliday: { alignItems: "center", marginTop: 14 },
+  welcomeHolidayText: { color: BRAND.goldLight, fontSize: 30, fontWeight: "800", textAlign: "center" },
+  welcomeHebrew: { color: BRAND.goldLight, fontSize: 24, marginTop: 4, textAlign: "center" },
+  welcomeNote: { color: "#cdd7e8", fontSize: 16, marginTop: 4 },
+  welcomeDay: { color: "#fff", fontSize: 28, fontWeight: "700", marginTop: 16, textAlign: "center" },
+  welcomeDate: { color: "#cdd7e8", fontSize: 16, marginTop: 8 },
   footer: { textAlign: "center", color: "#9aa4b2", fontSize: 12, padding: 20 },
 });

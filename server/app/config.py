@@ -13,6 +13,10 @@ class Settings:
         "DONATION_URL", "https://www.zeffy.com/en-US/donation-form/inspire-generations-to-come"
     )
 
+    # Automatic end-of-day sign-out, local server time (HH:MM). Empty disables it.
+    AUTO_SIGNOUT_TIME: str = os.getenv("AUTO_SIGNOUT_TIME", "16:00")
+    AUTO_SIGNOUT_FRIDAY: str = os.getenv("AUTO_SIGNOUT_FRIDAY", "14:30")
+
     # The server is required to run on port 8000 only.
     HOST: str = os.getenv("HOST", "0.0.0.0")
     PORT: int = int(os.getenv("PORT", "8000"))

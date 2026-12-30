@@ -70,6 +70,8 @@ class CheckResponse(BaseModel):
     ok: bool
     action: str
     student_name: str
+    first_name: str = ""
+    today: Optional[dict] = None
     student_id: str
     is_present: bool
     timestamp: datetime

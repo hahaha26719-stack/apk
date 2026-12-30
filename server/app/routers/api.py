@@ -7,7 +7,9 @@ from fastapi.responses import FileResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from .. import crud, schemas
+from datetime import date
+
+from .. import crud, hebcal, schemas
 from ..config import settings
 from ..database import get_db
 from ..deps import get_current_admin
@@ -27,6 +29,12 @@ def info():
     }
 
 
+@router.get("/today")
+def today():
+    """Weekday, Hebrew date and Chabad Yom Tov for the welcome screen."""
+    return hebcal.today_info(date.today())
+
+
 # ---------- Student sign in / sign out (public, by student ID) ----------
 @router.post("/check", response_model=schemas.CheckResponse)
 def check(req: schemas.CheckRequest, db: Session = Depends(get_db)):
@@ -42,6 +50,8 @@ def check(req: schemas.CheckRequest, db: Session = Depends(get_db)):
         ok=True,
         action=rec.action,
         student_name=student.full_name,
+        first_name=student.first_name,
+        today=hebcal.today_info(date.today()),
         student_id=student.student_id,
         is_present=student.is_present,
         timestamp=rec.timestamp,
@@ -71,6 +81,8 @@ def _explicit_check(req: schemas.CheckRequest, action: str, db: Session):
         ok=True,
         action=rec.action,
         student_name=student.full_name,
+        first_name=student.first_name,
+        today=hebcal.today_info(date.today()),
         student_id=student.student_id,
         is_present=student.is_present,
         timestamp=rec.timestamp,
