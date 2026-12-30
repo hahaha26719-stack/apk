@@ -1,3 +1,5 @@
 # Ohr Temimim APK builds
 
 - ohr-temimim-1.0.1.apk: versionCode 2, built from main ebcf756. Upload it on the admin panel's App Update page with version code 2.
+
+- ohr-temimim-1.0.2.apk: versionCode 3. Adds the hidden kiosk exit (tap the logo 7 times, log in as an admin). Upload with version code 3.
