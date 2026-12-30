@@ -8,8 +8,10 @@ class Settings:
     SCHOOL_NAME: str = os.getenv("SCHOOL_NAME", "Ohr Temimim School")
     SCHOOL_NAME_HE: str = os.getenv("SCHOOL_NAME_HE", "אור תמימים")
 
-    # Donation page link shown as a button in the app (leave empty to hide the button).
-    DONATION_URL: str = os.getenv("DONATION_URL", "")
+    # Donation page opened by the app's Donate button. Override with DONATION_URL; set it to an empty value to hide the button.
+    DONATION_URL: str = os.getenv(
+        "DONATION_URL", "https://www.zeffy.com/en-US/donation-form/inspire-generations-to-come"
+    )
 
     # The server is required to run on port 8000 only.
     HOST: str = os.getenv("HOST", "0.0.0.0")
