@@ -7,3 +7,5 @@
 - ohr-temimim-1.0.3.apk: versionCode 4. Landscape sign-in, welcome screen with weekday and Chabad Yomim Tovim. Needs the server from main (auto sign-out, /api/today).
 
 - ohr-temimim-1.0.4.apk: versionCode 5. Blocks safe mode when Device Owner.
+
+- ohr-temimim-1.0.5.apk: versionCode 6. Donate under the logo, buttons stay above the keyboard.
