@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Image,
   KeyboardAvoidingView,
   Alert,
@@ -36,6 +38,19 @@ export default function App() {
   const [error, setError] = useState("");
   const [donationUrl, setDonationUrl] = useState("");
   const [showDonate, setShowDonate] = useState(false);
+
+  // Gentle pulse so the Donate button catches the eye.
+  const pulse = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1.07, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
   const [welcome, setWelcome] = useState(null); // { name, today, action } after sign in/out
 
   // A half-typed ID is cleared after 20 seconds, so the next student starts fresh.
@@ -200,9 +215,12 @@ export default function App() {
             <Text style={styles.school}>{BRAND.school}</Text>
             <Text style={styles.subtitle}>Student Sign In / Sign Out</Text>
             {donationUrl ? (
-              <TouchableOpacity style={styles.donateBtn} onPress={() => setShowDonate(true)}>
-                <Text style={styles.donateText}>Donate to {BRAND.nameEn}</Text>
-              </TouchableOpacity>
+              <Animated.View style={[styles.donateWrap, { transform: [{ scale: pulse }] }]}>
+                <TouchableOpacity style={styles.donateBtn} activeOpacity={0.85} onPress={() => setShowDonate(true)}>
+                  <Text style={styles.donateText}>❤  DONATE</Text>
+                  <Text style={styles.donateSub}>Support {BRAND.nameEn}</Text>
+                </TouchableOpacity>
+              </Animated.View>
             ) : null}
           </View>
 
@@ -451,16 +469,22 @@ const styles = StyleSheet.create({
     borderColor: "#f3c0c0",
   },
   errText: { color: BRAND.red, fontWeight: "600" },
+  donateWrap: { alignSelf: "stretch", marginTop: 24, marginHorizontal: 8 },
   donateBtn: {
-    marginTop: 22,
-    alignSelf: "stretch",
-    marginHorizontal: 12,
-    paddingVertical: 14,
-    borderRadius: 12,
+    paddingVertical: 18,
+    borderRadius: 16,
     alignItems: "center",
-    backgroundColor: BRAND.gold,
+    backgroundColor: "#f5c542",
+    borderWidth: 3,
+    borderColor: "#fff3c4",
+    shadowColor: "#f5c542",
+    shadowOpacity: 0.9,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 12,
   },
-  donateText: { color: BRAND.navy, fontSize: 16, fontWeight: "800" },
+  donateText: { color: BRAND.navy, fontSize: 26, fontWeight: "900", letterSpacing: 2 },
+  donateSub: { color: BRAND.navy, fontSize: 14, fontWeight: "700", marginTop: 2 },
   webHeader: {
     flexDirection: "row",
     alignItems: "center",
