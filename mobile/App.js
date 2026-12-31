@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Alert,
   Modal,
@@ -34,6 +35,19 @@ export default function App() {
   const [donationUrl, setDonationUrl] = useState("");
   const [showDonate, setShowDonate] = useState(false);
   const [welcome, setWelcome] = useState(null); // { name, today } after a sign-in
+
+  // Kiosk runs full screen, where Android doesn't resize the app for the keyboard.
+  // Track the keyboard height so the sign-in card can sit just above it.
+  const [kbHeight, setKbHeight] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", (e) => setKbHeight(e.endCoordinates?.height || 0));
+    const hide = Keyboard.addListener("keyboardDidHide", () => setKbHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const kbOpen = kbHeight > 0;
 
   // The welcome screen closes by itself after 5 seconds, or on tap.
   useEffect(() => {
@@ -219,11 +233,21 @@ export default function App() {
             <Text style={styles.he}>{BRAND.nameHe}</Text>
             <Text style={styles.school}>{BRAND.school}</Text>
             <Text style={styles.subtitle}>Student Sign In / Sign Out</Text>
+            {donationUrl ? (
+              <TouchableOpacity style={styles.donateBtn} onPress={() => setShowDonate(true)}>
+                <Text style={styles.donateText}>Donate to {BRAND.nameEn}</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
 
           {/* Sign in card (right) */}
-          <View style={styles.right}>
-          <View style={styles.card}>
+          <View
+            style={[
+              styles.right,
+              kbOpen && { justifyContent: "flex-end", paddingBottom: kbHeight },
+            ]}
+          >
+          <View style={[styles.card, kbOpen && styles.cardCompact]}>
             <Text style={styles.label}>Student ID</Text>
             <TextInput
               style={styles.input}
@@ -237,31 +261,6 @@ export default function App() {
               returnKeyType="search"
               onSubmitEditing={() => lookup()}
             />
-            <TouchableOpacity style={styles.lookupBtn} onPress={() => lookup()}>
-              <Text style={styles.lookupText}>Check Status</Text>
-            </TouchableOpacity>
-
-            {status && (
-              <View style={styles.statusBox}>
-                <Text style={styles.statusName}>{status.full_name}</Text>
-                <View
-                  style={[
-                    styles.statusPill,
-                    { backgroundColor: present ? "#e3f6ea" : "#eef1f6" },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.statusPillText,
-                      { color: present ? BRAND.green : "#6b7280" },
-                    ]}
-                  >
-                    {present ? "● Currently Signed In" : "○ Currently Signed Out"}
-                  </Text>
-                </View>
-              </View>
-            )}
-
             {/* Action buttons */}
             <View style={styles.actions}>
               <TouchableOpacity
@@ -280,11 +279,34 @@ export default function App() {
               </TouchableOpacity>
             </View>
 
-            {donationUrl ? (
-              <TouchableOpacity style={styles.donateBtn} onPress={() => setShowDonate(true)}>
-                <Text style={styles.donateText}>Donate to {BRAND.nameEn}</Text>
+            {!kbOpen && (
+              <>
+              <TouchableOpacity style={[styles.lookupBtn, { marginTop: 14 }]} onPress={() => lookup()}>
+                <Text style={styles.lookupText}>Check Status</Text>
               </TouchableOpacity>
-            ) : null}
+
+              {status && (
+                <View style={styles.statusBox}>
+                  <Text style={styles.statusName}>{status.full_name}</Text>
+                  <View
+                    style={[
+                      styles.statusPill,
+                      { backgroundColor: present ? "#e3f6ea" : "#eef1f6" },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.statusPillText,
+                        { color: present ? BRAND.green : "#6b7280" },
+                      ]}
+                    >
+                      {present ? "● Currently Signed In" : "○ Currently Signed Out"}
+                    </Text>
+                  </View>
+                </View>
+              )}
+              </>
+            )}
 
             {loading && <ActivityIndicator color={BRAND.blue} style={{ marginTop: 16 }} />}
 
@@ -296,9 +318,11 @@ export default function App() {
             ) : null}
           </View>
 
-          <Text style={styles.footer}>
-            {BRAND.school} · {BRAND.nameHe}
-          </Text>
+          {!kbOpen && (
+            <Text style={styles.footer}>
+              {BRAND.school} · {BRAND.nameHe}
+            </Text>
+          )}
           </View>
           </View>
         </ScrollView>
@@ -408,9 +432,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: BRAND.navy,
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "flex-start",
     paddingHorizontal: 20,
-    paddingVertical: 24,
+    paddingTop: 20,
+    paddingBottom: 24,
   },
   logo: {
     width: 150,
@@ -422,6 +447,7 @@ const styles = StyleSheet.create({
   he: { color: BRAND.goldLight, fontSize: 18, marginTop: 10, fontWeight: "600" },
   school: { color: "#fff", fontSize: 22, fontWeight: "800", marginTop: 2 },
   subtitle: { color: "#cdd7e8", fontSize: 14, marginTop: 4 },
+  cardCompact: { marginVertical: 8, paddingVertical: 14 },
   card: {
     backgroundColor: "#fff",
     margin: 18,
@@ -463,7 +489,7 @@ const styles = StyleSheet.create({
   statusName: { fontSize: 18, fontWeight: "700", color: BRAND.navy, marginBottom: 8 },
   statusPill: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 },
   statusPillText: { fontWeight: "700", fontSize: 13 },
-  actions: { flexDirection: "row", gap: 12, marginTop: 20 },
+  actions: { flexDirection: "row", gap: 12, marginTop: 16 },
   btn: {
     flex: 1,
     paddingVertical: 16,
@@ -492,7 +518,9 @@ const styles = StyleSheet.create({
   },
   errText: { color: BRAND.red, fontWeight: "600" },
   donateBtn: {
-    marginTop: 14,
+    marginTop: 22,
+    alignSelf: "stretch",
+    marginHorizontal: 12,
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: "center",
