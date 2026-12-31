@@ -2,14 +2,12 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  Keyboard,
   KeyboardAvoidingView,
   Alert,
   Modal,
   NativeModules,
   Platform,
   SafeAreaView,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -18,41 +16,39 @@ import {
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { api } from "./src/api";
 import { BRAND } from "./src/config";
 
 const LOGO = require("./assets/logo.png");
-const LAST_ID_KEY = "ohr_last_student_id";
+const MAX_ID_LENGTH = 10;
+const KEYS = [
+  ["1", "2", "3"],
+  ["4", "5", "6"],
+  ["7", "8", "9"],
+  ["Clear", "0", "⌫"],
+];
 
 export default function App() {
   const [studentId, setStudentId] = useState("");
   const [loading, setLoading] = useState(false);
-  const [status, setStatus] = useState(null); // StudentStatus
   const [result, setResult] = useState(null); // last CheckResponse
   const [error, setError] = useState("");
   const [donationUrl, setDonationUrl] = useState("");
   const [showDonate, setShowDonate] = useState(false);
-  const [welcome, setWelcome] = useState(null); // { name, today } after a sign-in
+  const [welcome, setWelcome] = useState(null); // { name, today, action } after sign in/out
 
-  // Kiosk runs full screen, where Android doesn't resize the app for the keyboard.
-  // Track the keyboard height so the sign-in card can sit just above it.
-  const [kbHeight, setKbHeight] = useState(0);
+  // A half-typed ID is cleared after 20 seconds, so the next student starts fresh.
   useEffect(() => {
-    const show = Keyboard.addListener("keyboardDidShow", (e) => setKbHeight(e.endCoordinates?.height || 0));
-    const hide = Keyboard.addListener("keyboardDidHide", () => setKbHeight(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-  const kbOpen = kbHeight > 0;
+    if (!studentId) return;
+    const t = setTimeout(() => setStudentId(""), 20000);
+    return () => clearTimeout(t);
+  }, [studentId]);
 
   // The welcome screen closes by itself after 5 seconds, or on tap.
   useEffect(() => {
     if (!welcome) return;
-    const t = setTimeout(() => setWelcome(null), 5000);
+    const t = setTimeout(() => setWelcome(null), 4000);
     return () => clearTimeout(t);
   }, [welcome]);
 
@@ -63,16 +59,6 @@ export default function App() {
   const [adminPass, setAdminPass] = useState("");
   const [adminError, setAdminError] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
-
-  // Restore the last-used student ID so students don't retype it.
-  useEffect(() => {
-    AsyncStorage.getItem(LAST_ID_KEY).then((v) => {
-      if (v) {
-        setStudentId(v);
-        lookup(v);
-      }
-    });
-  }, []);
 
   // Donation link comes from the server so it can change without rebuilding the app.
   useEffect(() => {
@@ -164,27 +150,17 @@ export default function App() {
     setResult(null);
   }
 
-  async function lookup(id) {
-    const sid = (id ?? studentId).trim();
-    if (!sid) return;
-    clearMessages();
-    setLoading(true);
-    try {
-      const s = await api.status(sid);
-      setStatus(s);
-      await AsyncStorage.setItem(LAST_ID_KEY, sid);
-    } catch (e) {
-      setStatus(null);
-      setError(e.message);
-    } finally {
-      setLoading(false);
-    }
+  function pressKey(k) {
+    setError("");
+    if (k === "Clear") setStudentId("");
+    else if (k === "⌫") setStudentId((v) => v.slice(0, -1));
+    else setStudentId((v) => (v.length < MAX_ID_LENGTH ? v + k : v));
   }
 
   async function doAction(kind) {
     const sid = studentId.trim();
     if (!sid) {
-      setError("Please enter your Student ID.");
+      setError("Type your Student ID first.");
       return;
     }
     clearMessages();
@@ -195,18 +171,9 @@ export default function App() {
       else if (kind === "out") res = await api.checkOut(sid);
       else res = await api.check(sid); // toggle
       setResult(res);
-      if (res.action === "in") {
-        const first = res.first_name || (res.student_name || "").split(" ")[0];
-        setWelcome({ name: first, today: res.today || localToday() });
-      }
-      setStatus({
-        student_id: res.student_id,
-        full_name: res.student_name,
-        is_present: res.is_present,
-        last_action: res.action,
-        last_timestamp: res.timestamp,
-      });
-      await AsyncStorage.setItem(LAST_ID_KEY, sid);
+      const first = res.first_name || (res.student_name || "").split(" ")[0];
+      setWelcome({ name: first, today: res.today || localToday(), action: res.action });
+      setStudentId("");
     } catch (e) {
       setError(e.message);
     } finally {
@@ -214,7 +181,6 @@ export default function App() {
     }
   }
 
-  const present = status?.is_present;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -223,7 +189,7 @@ export default function App() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
       >
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <View style={styles.scroll}>
           <View style={styles.row}>
           {/* Branded panel (left) */}
           <View style={styles.header}>
@@ -240,97 +206,65 @@ export default function App() {
             ) : null}
           </View>
 
-          {/* Sign in card (right) */}
-          <View
-            style={[
-              styles.right,
-              kbOpen && { justifyContent: "flex-end", paddingBottom: kbHeight },
-            ]}
-          >
-          <View style={[styles.card, kbOpen && styles.cardCompact]}>
-            <Text style={styles.label}>Student ID</Text>
-            <TextInput
-              style={styles.input}
-              value={studentId}
-              onChangeText={setStudentId}
-              placeholder="e.g. 1001"
-              placeholderTextColor="#9aa4b2"
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="default"
-              returnKeyType="search"
-              onSubmitEditing={() => lookup()}
-            />
-            {/* Action buttons */}
-            <View style={styles.actions}>
-              <TouchableOpacity
-                style={[styles.btn, { backgroundColor: BRAND.green }]}
-                onPress={() => doAction("in")}
-                disabled={loading}
-              >
-                <Text style={styles.btnText}>Sign In</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.btn, { backgroundColor: BRAND.red }]}
-                onPress={() => doAction("out")}
-                disabled={loading}
-              >
-                <Text style={styles.btnText}>Sign Out</Text>
-              </TouchableOpacity>
-            </View>
-
-            {!kbOpen && (
-              <>
-              <TouchableOpacity style={[styles.lookupBtn, { marginTop: 14 }]} onPress={() => lookup()}>
-                <Text style={styles.lookupText}>Check Status</Text>
-              </TouchableOpacity>
-
-              {status && (
-                <View style={styles.statusBox}>
-                  <Text style={styles.statusName}>{status.full_name}</Text>
-                  <View
-                    style={[
-                      styles.statusPill,
-                      { backgroundColor: present ? "#e3f6ea" : "#eef1f6" },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.statusPillText,
-                        { color: present ? BRAND.green : "#6b7280" },
-                      ]}
-                    >
-                      {present ? "● Currently Signed In" : "○ Currently Signed Out"}
-                    </Text>
-                  </View>
-                </View>
-              )}
-              </>
-            )}
-
-            {loading && <ActivityIndicator color={BRAND.blue} style={{ marginTop: 16 }} />}
-
-
-            {error ? (
-              <View style={styles.resultErr}>
-                <Text style={styles.errText}>{error}</Text>
+          {/* Keypad sign in (right) */}
+          <View style={styles.right}>
+            <View style={styles.card}>
+              <Text style={styles.label}>Type your Student ID</Text>
+              <View style={styles.idBox}>
+                <Text style={[styles.idText, !studentId && styles.idPlaceholder]}>
+                  {studentId || "Student ID"}
+                </Text>
               </View>
-            ) : null}
+              <View style={styles.padRow}>
+                <View style={styles.pad}>
+                  {KEYS.map((row) => (
+                    <View key={row.join("")} style={styles.padLine}>
+                      {row.map((k) => (
+                        <TouchableOpacity
+                          key={k}
+                          style={[styles.key, (k === "Clear" || k === "⌫") && styles.keyAlt]}
+                          onPress={() => pressKey(k)}
+                        >
+                          <Text style={[styles.keyText, k === "Clear" && styles.keyTextSmall]}>{k}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  ))}
+                </View>
+                <View style={styles.side}>
+                  <TouchableOpacity
+                    style={[styles.bigBtn, { backgroundColor: BRAND.green }, !studentId && styles.bigBtnOff]}
+                    onPress={() => doAction("in")}
+                    disabled={loading || !studentId}
+                  >
+                    <Text style={styles.bigBtnText}>Sign In</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.bigBtn, { backgroundColor: BRAND.red }, !studentId && styles.bigBtnOff]}
+                    onPress={() => doAction("out")}
+                    disabled={loading || !studentId}
+                  >
+                    <Text style={styles.bigBtnText}>Sign Out</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+              {loading && <ActivityIndicator color={BRAND.blue} style={{ marginTop: 12 }} />}
+              {error ? (
+                <View style={styles.resultErr}>
+                  <Text style={styles.errText}>{error}</Text>
+                </View>
+              ) : null}
+            </View>
           </View>
-
-          {!kbOpen && (
-            <Text style={styles.footer}>
-              {BRAND.school} · {BRAND.nameHe}
-            </Text>
-          )}
           </View>
-          </View>
-        </ScrollView>
+        </View>
 
         <Modal visible={!!welcome} animationType="fade" onRequestClose={() => setWelcome(null)}>
           <TouchableOpacity activeOpacity={1} style={styles.welcome} onPress={() => setWelcome(null)}>
             <Image source={LOGO} style={styles.welcomeLogo} resizeMode="contain" />
-            <Text style={styles.welcomeName}>Welcome, {welcome?.name}!</Text>
+            <Text style={styles.welcomeName}>
+              {welcome?.action === "out" ? "Goodbye" : "Welcome"}, {welcome?.name}!
+            </Text>
             {welcome?.today?.holiday ? (
               <View style={styles.welcomeHoliday}>
                 <Text style={styles.welcomeHolidayText}>{welcome.today.holiday.greeting}</Text>
@@ -425,7 +359,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: BRAND.navy },
-  scroll: { flexGrow: 1, backgroundColor: BRAND.bg },
+  scroll: { flex: 1, backgroundColor: BRAND.bg },
   row: { flex: 1, flexDirection: "row" },
   right: { flex: 1.3, justifyContent: "center" },
   header: {
@@ -562,5 +496,33 @@ const styles = StyleSheet.create({
   welcomeNote: { color: "#cdd7e8", fontSize: 16, marginTop: 4 },
   welcomeDay: { color: "#fff", fontSize: 28, fontWeight: "700", marginTop: 16, textAlign: "center" },
   welcomeDate: { color: "#cdd7e8", fontSize: 16, marginTop: 8 },
+  idBox: {
+    borderWidth: 2,
+    borderColor: "#e3e8f0",
+    borderRadius: 12,
+    paddingVertical: 10,
+    alignItems: "center",
+    backgroundColor: "#f8fafc",
+  },
+  idText: { fontSize: 34, fontWeight: "800", color: BRAND.navy, letterSpacing: 4 },
+  idPlaceholder: { color: "#b6bfcc", fontWeight: "600", letterSpacing: 0, fontSize: 24 },
+  padRow: { flexDirection: "row", gap: 14, marginTop: 14 },
+  pad: { flex: 1.5, gap: 10 },
+  padLine: { flexDirection: "row", gap: 10 },
+  key: {
+    flex: 1,
+    height: 62,
+    borderRadius: 12,
+    backgroundColor: "#eef2f8",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  keyAlt: { backgroundColor: "#dde3ee" },
+  keyText: { fontSize: 28, fontWeight: "700", color: BRAND.navy },
+  keyTextSmall: { fontSize: 18 },
+  side: { flex: 1, gap: 14 },
+  bigBtn: { flex: 1, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  bigBtnOff: { opacity: 0.45 },
+  bigBtnText: { color: "#fff", fontSize: 26, fontWeight: "800" },
   footer: { textAlign: "center", color: "#9aa4b2", fontSize: 12, padding: 20 },
 });
