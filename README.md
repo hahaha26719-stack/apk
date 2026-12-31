@@ -9,3 +9,5 @@
 - ohr-temimim-1.0.4.apk: versionCode 5. Blocks safe mode when Device Owner.
 
 - ohr-temimim-1.0.5.apk: versionCode 6. Donate under the logo, buttons stay above the keyboard.
+
+- ohr-temimim-1.0.6.apk: versionCode 7. On-screen number keypad, big Sign In/Out buttons.
