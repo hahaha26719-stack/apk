@@ -11,3 +11,5 @@
 - ohr-temimim-1.0.5.apk: versionCode 6. Donate under the logo, buttons stay above the keyboard.
 
 - ohr-temimim-1.0.6.apk: versionCode 7. On-screen number keypad, big Sign In/Out buttons.
+
+- ohr-temimim-1.0.7.apk: versionCode 8. Bigger pulsing Donate button.
