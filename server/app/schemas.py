@@ -10,6 +10,8 @@ class StudentBase(BaseModel):
     student_id: str
     first_name: str
     last_name: str
+    preferred_name: Optional[str] = None
+    hebrew_name: Optional[str] = None
     grade: Optional[str] = None
     class_id: Optional[int] = None
     email: Optional[str] = None
@@ -28,6 +30,8 @@ class StudentUpdate(BaseModel):
     student_id: Optional[str] = None
     first_name: Optional[str] = None
     last_name: Optional[str] = None
+    preferred_name: Optional[str] = None
+    hebrew_name: Optional[str] = None
     grade: Optional[str] = None
     class_id: Optional[int] = None
     email: Optional[str] = None

@@ -44,6 +44,8 @@ class Student(Base):
     student_id = Column(String(64), unique=True, nullable=False, index=True)
     first_name = Column(String(128), nullable=False)
     last_name = Column(String(128), nullable=False)
+    preferred_name = Column(String(128), nullable=True)  # shown on the welcome screen
+    hebrew_name = Column(String(255), nullable=True)
     grade = Column(String(64), nullable=True)
     class_id = Column(Integer, ForeignKey("classes.id"), nullable=True)
     email = Column(String(255), nullable=True)
@@ -65,6 +67,10 @@ class Student(Base):
     @property
     def full_name(self) -> str:
         return f"{self.first_name} {self.last_name}".strip()
+
+    @property
+    def greeting_name(self) -> str:
+        return (self.preferred_name or "").strip() or self.first_name.split(" ")[0]
 
 
 class AttendanceRecord(Base):

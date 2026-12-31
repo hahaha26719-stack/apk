@@ -14,6 +14,10 @@
       <div><label>Last Name *</label><input name="last_name" required value="{{ student.last_name if student else '' }}" /></div>
     </div>
     <div class="row">
+      <div><label>Preferred name (welcome screen)</label><input name="preferred_name" value="{{ student.preferred_name or '' if student else '' }}" /></div>
+      <div><label>Hebrew name</label><input name="hebrew_name" dir="rtl" value="{{ student.hebrew_name or '' if student else '' }}" /></div>
+    </div>
+    <div class="row">
       <div>
         <label>Class</label>
         <select name="class_id">

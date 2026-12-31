@@ -29,3 +29,8 @@ mobile/android/app/.cxx/
 # OS
 .DS_Store
 app_updates/
+
+# Student data stays off GitHub (public repo)
+server/data/
+server/reports/
+*.pdf

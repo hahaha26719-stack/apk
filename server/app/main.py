@@ -38,8 +38,20 @@ app.include_router(admin_ui.router)
 
 
 @app.on_event("startup")
+def _add_missing_columns():
+    """Tiny migration: add columns introduced after the first release."""
+    from sqlalchemy import inspect, text
+
+    cols = {c["name"] for c in inspect(engine).get_columns("students")}
+    with engine.begin() as conn:
+        for name, ddl in (("preferred_name", "VARCHAR(128)"), ("hebrew_name", "VARCHAR(255)")):
+            if name not in cols:
+                conn.execute(text(f"ALTER TABLE students ADD COLUMN {name} {ddl}"))
+
+
 def startup():
     Base.metadata.create_all(bind=engine)
+    _add_missing_columns()
     db = SessionLocal()
     try:
         # Seed a default admin if none exist.

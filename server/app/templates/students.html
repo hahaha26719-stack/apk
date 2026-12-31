@@ -31,7 +31,7 @@
       {% for s in students %}
       <tr>
         <td><strong>{{ s.student_id }}</strong></td>
-        <td>{{ s.full_name }}</td>
+        <td>{{ s.full_name }}{% if s.hebrew_name %}<div dir="rtl" style="color:#6b7280;font-size:12px;">{{ s.hebrew_name }}</div>{% endif %}</td>
         <td>{{ s.grade or '—' }}</td>
         <td>{{ s.school_class.name if s.school_class else '—' }}</td>
         <td><span class="badge {{ 'present' if s.is_present else 'absent' }}">{{ 'Present' if s.is_present else 'Out' }}</span></td>

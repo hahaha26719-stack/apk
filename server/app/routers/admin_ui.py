@@ -115,6 +115,8 @@ def _parse_student_form(form) -> dict:
         "student_id": form.get("student_id", "").strip(),
         "first_name": form.get("first_name", "").strip(),
         "last_name": form.get("last_name", "").strip(),
+        "preferred_name": form.get("preferred_name", "").strip() or None,
+        "hebrew_name": form.get("hebrew_name", "").strip() or None,
         "grade": form.get("grade", "").strip() or None,
         "class_id": int(cid) if cid and cid.isdigit() else None,
         "email": form.get("email", "").strip() or None,
@@ -301,6 +303,21 @@ def audit_page(request: Request, db: Session = Depends(get_db)):
         return redirect("/login")
     entries = db.query(models.AuditLog).order_by(models.AuditLog.timestamp.desc()).limit(500).all()
     return templates.TemplateResponse("audit.html", ctx(request, admin, active="audit", entries=entries))
+
+
+# ---------- Student ID list (PDF made by roster_pdf.py) ----------
+REPORT_PDF = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "reports", "student_ids.pdf")
+
+
+@router.get("/export/student-ids.pdf")
+def export_student_ids_pdf(request: Request, db: Session = Depends(get_db)):
+    admin = get_session_admin(request, db)
+    if not admin:
+        return redirect("/login")
+    from fastapi.responses import FileResponse
+    if not os.path.exists(REPORT_PDF):
+        return HTMLResponse("No student ID list has been generated yet.", status_code=404)
+    return FileResponse(REPORT_PDF, media_type="application/pdf", filename="ohr_temimim_student_ids.pdf")
 
 
 # ---------- CSV export ----------
